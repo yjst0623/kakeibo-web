@@ -818,6 +818,23 @@ document.getElementById('settings-import-file').addEventListener('change', (e) =
   e.target.value = '';
 });
 
+/* ---------- AUTO UPDATE ---------- */
+const BUILD_ID = '__BUILD_ID__';
+async function checkForUpdate() {
+  try {
+    const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const latest = (await res.json()).id;
+    if (latest && latest !== BUILD_ID && sessionStorage.getItem('kakeibo.reloaded') !== latest) {
+      sessionStorage.setItem('kakeibo.reloaded', latest);
+      location.replace(location.pathname + '?v=' + latest);
+    }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkForUpdate();
+});
+checkForUpdate();
+
 /* ---------- INIT ---------- */
 if (!localStorage.getItem(STORAGE_KEY)) saveRecords();
 showTab('home');
