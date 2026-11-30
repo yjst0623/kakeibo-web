@@ -251,6 +251,11 @@
       </div>
 
       <div class="card">
+        <div class="card-label">今月の収入</div>
+        <div id="home-income-list"></div>
+      </div>
+
+      <div class="card">
         <div class="card-label" id="home-list-label">今月の支出</div>
         <div id="home-list"></div>
       </div>
@@ -461,12 +466,19 @@ function renderHome() {
   cf.textContent = (diff >= 0 ? '+' : '') + yen(diff).replace('-', '-');
   cf.className = 'cashflow ' + (diff >= 0 ? 'pos' : 'neg');
 
+  const incomeList = monthRecords.filter(r => r.kind === 'income')
+    .sort((a, b) => b.date.localeCompare(a.date));
+  fillHomeList('home-income-list', incomeList, '今月の収入はまだありません');
+
   const list = monthRecords.filter(r => r.kind === 'expense')
     .sort((a, b) => categorySortOrder(a.category) - categorySortOrder(b.category));
+  fillHomeList('home-list', list, '今月の記録はまだありません');
+}
 
-  const container = document.getElementById('home-list');
+function fillHomeList(containerId, list, emptyText) {
+  const container = document.getElementById(containerId);
   if (list.length === 0) {
-    container.innerHTML = '<div class="empty-hint">今月の記録はまだありません</div>';
+    container.innerHTML = `<div class="empty-hint">${emptyText}</div>`;
     return;
   }
   container.innerHTML = list.map(r => rowHtml(r)).join('');
