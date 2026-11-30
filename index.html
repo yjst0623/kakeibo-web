@@ -90,6 +90,19 @@
 
   .empty-hint { color: #8A8A8E; font-size: 14px; padding: 8px 0; }
 
+  .group + .list-row, .list-row + .group, .group + .group { border-top: 1px solid #EFEFF0; }
+  .group-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; cursor: pointer;
+  }
+  .group-head:active { opacity: 0.6; }
+  .group-right { display: flex; align-items: center; gap: 8px; }
+  .group-head .chev { color: #C7C7CC; font-size: 20px; line-height: 1; transition: transform 0.2s; display: inline-block; }
+  .group-head .chev.open { transform: rotate(90deg); }
+  .group-body { margin-left: 4px; padding-left: 12px; border-left: 2px solid #EFEFF0; margin-bottom: 6px; }
+  .group-body[hidden] { display: none; }
+  .group-body .list-name { font-size: 15px; font-weight: 400; }
+
   /* ===== HISTORY ===== */
   .search-bar {
     background: #FFFFFF; border-radius: 12px; padding: 10px 14px;
@@ -481,9 +494,42 @@ function fillHomeList(containerId, list, emptyText) {
     container.innerHTML = `<div class="empty-hint">${emptyText}</div>`;
     return;
   }
-  container.innerHTML = list.map(r => rowHtml(r)).join('');
+  const groups = [];
+  list.forEach(r => {
+    let g = groups.find(g => g.category === r.category);
+    if (!g) { g = { category: r.category, items: [] }; groups.push(g); }
+    g.items.push(r);
+  });
+  container.innerHTML = groups.map(g => {
+    if (g.items.length === 1) return rowHtml(g.items[0]);
+    const open = expandedGroups.has(containerId + '|' + g.category);
+    const total = g.items.reduce((s, r) => s + r.amount, 0);
+    const isIncome = g.items[0].kind === 'income';
+    return `<div class="group">
+      <div class="group-head" data-key="${escapeHtml(containerId + '|' + g.category)}">
+        <div><div class="list-name">${escapeHtml(g.category)}</div><div class="list-sub">${g.items.length}件</div></div>
+        <div class="group-right"><div class="list-amount ${isIncome ? 'income' : ''}">${isIncome ? '+' : ''}${yen(total)}</div><span class="chev ${open ? 'open' : ''}">›</span></div>
+      </div>
+      <div class="group-body" ${open ? '' : 'hidden'}>${g.items.map(r => rowHtml(r)).join('')}</div>
+    </div>`;
+  }).join('');
+  container.querySelectorAll('.group-head').forEach(el => {
+    el.addEventListener('click', () => {
+      const key = el.dataset.key;
+      if (expandedGroups.has(key)) expandedGroups.delete(key); else expandedGroups.add(key);
+      try { localStorage.setItem(GROUPS_KEY, JSON.stringify([...expandedGroups])); } catch (e) {}
+      const body = el.nextElementSibling;
+      body.hidden = !expandedGroups.has(key);
+      el.querySelector('.chev').classList.toggle('open', expandedGroups.has(key));
+    });
+  });
   attachRowHandlers(container, list);
 }
+
+const GROUPS_KEY = 'kakeibo.expandedGroups.v1';
+const expandedGroups = new Set((() => {
+  try { return JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]'); } catch (e) { return []; }
+})());
 
 function rowHtml(r) {
   const sub = (r.merchant && r.merchant !== r.category) ? r.merchant : (r.memo || '');
@@ -819,7 +865,7 @@ document.getElementById('settings-import-file').addEventListener('change', (e) =
 });
 
 /* ---------- AUTO UPDATE ---------- */
-const BUILD_ID = '1796028133';
+const BUILD_ID = '1796028420';
 async function checkForUpdate() {
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
