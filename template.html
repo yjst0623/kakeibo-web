@@ -346,9 +346,20 @@
 
     <div class="field-group">
       <div class="field">
+        <label>カテゴリ</label>
+        <select class="cat-select" id="f-category"></select>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <div class="field">
         <label>¥</label>
         <input type="number" id="f-amount" placeholder="金額" inputmode="numeric">
       </div>
+      <label id="fixed-row" style="display:flex;align-items:center;gap:10px;padding:12px 14px;font-size:14px;">
+        <input type="checkbox" id="f-fixed" style="width:20px;height:20px;flex:none;margin:0;">
+        <span>次回からこの金額を自動で入れる</span>
+      </label>
     </div>
 
     <div class="field-group" id="method-group">
@@ -357,13 +368,6 @@
         <button data-method="口座振替" class="active">口座振替</button>
         <button data-method="現金">現金</button>
         <button data-method="カード">カード</button>
-      </div>
-    </div>
-
-    <div class="field-group">
-      <div class="field">
-        <label>カテゴリ</label>
-        <select class="cat-select" id="f-category"></select>
       </div>
     </div>
 
@@ -738,6 +742,45 @@ const editSheet = document.getElementById('edit-sheet');
 let editKind = 'expense';
 let editMethod = '口座振替';
 
+/* ---------- FIXED AMOUNTS (kept on this device only) ---------- */
+const FIXED_KEY = 'kakeibo.fixedAmounts.v1';
+let amountAutoFilled = false;
+let fixedTouched = false;
+
+function loadFixedAmounts() {
+  try { return JSON.parse(localStorage.getItem(FIXED_KEY)) || {}; } catch (e) { return {}; }
+}
+// The amount the user chose for this category; otherwise the latest one if the last 3 entries match.
+function fixedAmountFor(kind, category) {
+  if (!category) return null;
+  const saved = loadFixedAmounts();
+  const key = kind + ':' + category;
+  if (Object.prototype.hasOwnProperty.call(saved, key)) return saved[key];
+  const last = records.filter(r => r.kind === kind && r.category === category)
+    .sort((a, b) => a.date.localeCompare(b.date)).slice(-3);
+  return last.length === 3 && last.every(r => r.amount === last[0].amount) ? last[0].amount : null;
+}
+function applyFixedAmount() {
+  if (editingId) return;
+  const input = document.getElementById('f-amount');
+  const fixed = fixedAmountFor(editKind, document.getElementById('f-category').value);
+  document.getElementById('f-fixed').checked = fixed != null;
+  fixedTouched = false;
+  if (input.value !== '' && !amountAutoFilled) return; // never overwrite a typed amount
+  input.value = fixed != null ? fixed : '';
+  amountAutoFilled = fixed != null;
+}
+function rememberFixedAmount(kind, category, amount) {
+  const checked = document.getElementById('f-fixed').checked;
+  if (!checked && !fixedTouched) return;
+  const saved = loadFixedAmounts();
+  saved[kind + ':' + category] = checked ? amount : null;
+  localStorage.setItem(FIXED_KEY, JSON.stringify(saved));
+}
+document.getElementById('f-category').addEventListener('change', applyFixedAmount);
+document.getElementById('f-amount').addEventListener('input', () => { amountAutoFilled = false; });
+document.getElementById('f-fixed').addEventListener('change', () => { fixedTouched = true; });
+
 function populateCategorySelect() {
   const sel = document.getElementById('f-category');
   const wantGroup = editKind === 'income' ? '収入' : null;
@@ -752,7 +795,8 @@ function populateCategorySelect() {
     }
   });
   const prev = sel.value;
-  sel.innerHTML = opts.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+  const placeholder = editingId ? '' : '<option value="">選んでください</option>';
+  sel.innerHTML = placeholder + opts.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
   if (opts.some(o => o.name === prev)) sel.value = prev;
 }
 
@@ -763,7 +807,7 @@ function setEditKind(kind) {
   populateCategorySelect();
 }
 document.querySelectorAll('#kind-toggle button').forEach(b => {
-  b.addEventListener('click', () => setEditKind(b.dataset.kind));
+  b.addEventListener('click', () => { setEditKind(b.dataset.kind); applyFixedAmount(); });
 });
 document.querySelectorAll('#method-toggle button').forEach(b => {
   b.addEventListener('click', () => {
@@ -780,7 +824,10 @@ function openEditor(record) {
   document.querySelectorAll('#method-toggle button').forEach(b => b.classList.toggle('active', b.dataset.method === editMethod));
   document.getElementById('f-amount').value = record ? record.amount : '';
   const catSel = document.getElementById('f-category');
-  catSel.value = record ? record.category : (catSel.options[0] ? catSel.options[0].value : '');
+  catSel.value = record ? record.category : '';
+  amountAutoFilled = false;
+  document.getElementById('fixed-row').style.display = record ? 'none' : 'flex';
+  applyFixedAmount();
   document.getElementById('f-date').value = record ? record.date : new Date().toISOString().slice(0, 10);
   document.getElementById('f-memo').value = record ? (record.memo || '') : '';
   document.getElementById('edit-title').textContent = record ? (record.kind === 'income' ? '収入を編集' : '支出を編集') : '支出を記録';
@@ -800,13 +847,15 @@ editBackdrop.addEventListener('click', closeEditor);
 document.getElementById('edit-save').addEventListener('click', () => {
   const amount = parseFloat(document.getElementById('f-amount').value);
   const category = document.getElementById('f-category').value;
-  if (!amount || amount <= 0 || !category) return;
+  if (!category) { alert('カテゴリを選んでください'); return; }
+  if (!amount || amount <= 0) { alert('金額を入力してください'); return; }
   const date = document.getElementById('f-date').value;
   const memo = document.getElementById('f-memo').value;
   if (editingId) {
     const r = records.find(r => r.id === editingId);
     Object.assign(r, { kind: editKind, amount, category, method: editMethod, date, memo });
   } else {
+    rememberFixedAmount(editKind, category, amount);
     records.push({ id: uid(), kind: editKind, amount, category, method: editMethod, merchant: '', date, memo });
   }
   saveRecords();
