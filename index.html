@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>家計簿</title>
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="家計簿">
+<meta name="theme-color" content="#F7F7F8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Hiragino Sans', sans-serif;
+    background: #F7F7F8;
+    color: #1C1C1E;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    background: #F7F7F8;
+    position: relative;
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(247,247,248,0.92);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    padding: calc(10px + env(safe-area-inset-top)) 20px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .icon-btn {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    border: none;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    font-size: 18px;
+    cursor: pointer;
+    color: #1C1C1E;
+  }
+  .icon-btn:active { opacity: 0.6; }
+
+  .content { padding: 4px 16px 24px; }
+  .month-title { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; margin: 8px 0 16px; }
+
+  .card {
+    background: #FFFFFF;
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .card-label { font-size: 12px; color: #8A8A8E; margin-bottom: 10px; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
+  .row + .row { border-top: none; }
+  .cashflow { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; margin-top: 6px; }
+  .cashflow.pos { color: #2E7D4F; }
+  .cashflow.neg { color: #D33; }
+  .caption2 { font-size: 11px; color: #8A8A8E; margin-top: 4px; }
+
+  .list-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; cursor: pointer;
+  }
+  .list-row:active { opacity: 0.6; }
+  .list-row + .list-row { border-top: 1px solid #EFEFF0; }
+  .list-name { font-size: 16px; font-weight: 500; }
+  .list-sub { font-size: 12px; color: #8A8A8E; margin-top: 2px; }
+  .list-amount { font-size: 16px; font-weight: 600; text-align: right; }
+  .list-amount.income { color: #2E7D4F; }
+  .list-date { font-size: 11px; color: #8A8A8E; text-align: right; margin-top: 2px; }
+
+  .empty-hint { color: #8A8A8E; font-size: 14px; padding: 8px 0; }
+
+  .group + .list-row, .list-row + .group, .group + .group { border-top: 1px solid #EFEFF0; }
+  .group-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; cursor: pointer;
+  }
+  .group-head:active { opacity: 0.6; }
+  .group-right { display: flex; align-items: center; gap: 8px; }
+  .group-head .chev { color: #C7C7CC; font-size: 20px; line-height: 1; transition: transform 0.2s; display: inline-block; }
+  .group-head .chev.open { transform: rotate(90deg); }
+  .group-body { margin-left: 4px; padding-left: 12px; border-left: 2px solid #EFEFF0; margin-bottom: 6px; }
+  .group-body[hidden] { display: none; }
+  .group-body .list-name { font-size: 15px; font-weight: 400; }
+
+  /* ===== HISTORY ===== */
+  .search-bar {
+    background: #FFFFFF; border-radius: 12px; padding: 10px 14px;
+    margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  }
+  .search-bar input { border: none; outline: none; flex: 1; font-size: 15px; background: transparent; }
+  .month-group-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 13px; font-weight: 700; color: #6A6A6E;
+    margin: 18px 4px 8px;
+  }
+  .month-group-header:first-child { margin-top: 4px; }
+
+  /* ===== ANALYSIS ===== */
+  .card-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .nav-buttons { display: flex; align-items: center; gap: 10px; }
+  .nav-buttons button {
+    width: 26px; height: 26px; border-radius: 50%; border: none; background: #EFEFF0;
+    font-size: 15px; color: #1C1C1E; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .nav-buttons button:disabled { opacity: 0.35; cursor: default; }
+  .year-label { font-size: 12px; color: #6A6A6E; }
+
+  .legend-row { display: flex; align-items: center; padding: 5px 0; font-size: 13px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; flex-shrink: 0; }
+  .legend-name { flex: 1; }
+  .legend-amount { color: #6A6A6E; margin-right: 8px; }
+  .legend-pct { width: 36px; text-align: right; color: #8A8A8E; font-size: 11px; }
+  .legend-amount.income { color: #2E7D4F; }
+
+  .empty-note { color: #8A8A8E; font-size: 13px; padding: 8px 0; }
+
+  .trend-bars { display: flex; align-items: flex-end; gap: 6px; height: 160px; margin-bottom: 8px; }
+  .trend-col { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; }
+  .trend-bar { width: 40%; border-radius: 2px 2px 0 0; }
+  .trend-bar.expense { background: rgba(211,51,51,0.75); }
+  .trend-bar.income { background: rgba(46,125,79,0.75); }
+  .trend-labels { display: flex; gap: 6px; }
+  .trend-labels span { flex: 1; text-align: center; font-size: 9px; color: #8A8A8E; }
+  .trend-legend { display: flex; gap: 16px; justify-content: center; margin-top: 10px; font-size: 12px; color: #6A6A6E; }
+  .trend-legend span { display: flex; align-items: center; gap: 5px; }
+  .trend-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  .year-summary-row { display: flex; justify-content: space-between; font-size: 13px; color: #6A6A6E; padding: 3px 0; }
+  .year-summary-row strong { color: #1C1C1E; font-weight: 600; }
+  .year-summary-row.expense strong { color: #1C1C1E; }
+  .year-summary-row.income strong { color: #2E7D4F; }
+
+  /* ===== TAB BAR ===== */
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    max-width: 480px; margin: 0 auto;
+    background: rgba(255,255,255,0.94);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-top: 1px solid rgba(0,0,0,0.06);
+    display: flex;
+    padding: 8px 24px calc(8px + env(safe-area-inset-bottom));
+    z-index: 60;
+  }
+  .tab-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    background: none; border: none; color: #8A8A8E; font-size: 10px; cursor: pointer;
+  }
+  .tab-item .tab-icon { font-size: 22px; }
+  .tab-item.active { color: #3E7A5C; }
+  .tab-item.add .tab-icon {
+    width: 40px; height: 40px; border-radius: 50%; background: #3E7A5C; color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 300;
+    margin-bottom: 1px;
+  }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ===== MODAL / SHEET ===== */
+  .sheet-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 100;
+  }
+  .sheet-backdrop.active { display: block; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    max-width: 480px; margin: 0 auto;
+    background: #F7F7F8;
+    border-radius: 20px 20px 0 0;
+    z-index: 101;
+    transform: translateY(100%);
+    transition: transform 0.25s ease;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+  .sheet.active { transform: translateY(0); }
+  .sheet-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 16px 8px;
+  }
+  .sheet-header h2 { font-size: 17px; font-weight: 600; }
+  .sheet-header button { border: none; background: none; font-size: 16px; color: #4A6FA5; cursor: pointer; }
+  .sheet-body { padding: 4px 16px 8px; }
+
+  .field-group { background: #FFFFFF; border-radius: 12px; margin-bottom: 16px; overflow: hidden; }
+  .field { padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .field + .field { border-top: 1px solid #EFEFF0; }
+  .field label { font-size: 15px; color: #1C1C1E; white-space: nowrap; }
+  .field input[type=text], .field input[type=number], .field input[type=date] {
+    border: none; outline: none; text-align: right; font-size: 16px; flex: 1; background: transparent;
+  }
+
+  .segmented { display: flex; background: #EFEFF0; border-radius: 9px; padding: 2px; margin: 10px 14px 14px; }
+  .segmented button {
+    flex: 1; border: none; background: none; padding: 7px 0; font-size: 13px; border-radius: 7px; cursor: pointer; color: #1C1C1E;
+  }
+  .segmented button.active { background: #FFFFFF; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+
+  select.cat-select {
+    border: none; outline: none; text-align: right; font-size: 16px; background: transparent; flex: 1; direction: rtl;
+  }
+
+  .btn-primary {
+    width: 100%; padding: 14px; border-radius: 12px; border: none;
+    background: #3E7A5C; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 4px;
+  }
+  .btn-primary:disabled { background: #C7C7CC; }
+  .btn-danger {
+    width: 100%; padding: 14px; border-radius: 12px; border: none;
+    background: #FFFFFF; color: #D33; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 10px;
+  }
+
+  .settings-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px; background: #FFFFFF; border-radius: 12px; margin-bottom: 12px; cursor: pointer;
+  }
+  .settings-item span.chev { color: #C7C7CC; }
+  .hidden-file { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="header">
+    <button class="icon-btn" id="btn-history">🕐</button>
+    <button class="icon-btn" id="btn-settings">⚙️</button>
+  </div>
+
+  <div class="content">
+
+    <!-- HOME -->
+    <div class="screen active" id="screen-home">
+      <div class="month-title" id="home-month-title"></div>
+
+      <div class="card">
+        <div class="card-label">収支サマリー</div>
+        <div class="row"><span>収入</span><strong id="home-income">¥0</strong></div>
+        <div class="row"><span>支出</span><strong id="home-expense">¥0</strong></div>
+        <div class="cashflow" id="home-cashflow">¥0</div>
+        <div class="caption2">キャッシュフロー</div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">今月の収入</div>
+        <div id="home-income-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-label" id="home-list-label">今月の支出</div>
+        <div id="home-list"></div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="screen" id="screen-history">
+      <div class="month-title">履歴</div>
+      <div class="search-bar">
+        <span>🔍</span>
+        <input type="text" id="history-search" placeholder="カテゴリ・メモで検索">
+      </div>
+      <div id="history-list"></div>
+    </div>
+
+    <!-- ANALYSIS -->
+    <div class="screen" id="screen-analysis">
+      <div class="month-title">分析</div>
+
+      <div class="card">
+        <div class="card-label">年次推移</div>
+        <div id="trend-chart"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-nav">
+          <div class="card-label" id="analysis-month-label"></div>
+          <div class="nav-buttons">
+            <button id="month-prev">‹</button>
+            <button id="month-next">›</button>
+          </div>
+        </div>
+        <div id="category-chart"></div>
+        <div id="category-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-nav">
+          <div class="card-label">年間集計</div>
+          <div class="nav-buttons">
+            <button id="year-prev">‹</button>
+            <span class="year-label" id="year-label"></span>
+            <button id="year-next">›</button>
+          </div>
+        </div>
+        <div id="year-summary"></div>
+        <div id="year-chart"></div>
+        <div id="year-list"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="tabbar">
+    <button class="tab-item active" data-tab="home"><span class="tab-icon">🏠</span>ホーム</button>
+    <button class="tab-item add" id="btn-add"><span class="tab-icon">＋</span>入力</button>
+    <button class="tab-item" data-tab="analysis"><span class="tab-icon">📊</span>分析</button>
+  </div>
+
+</div>
+
+<!-- EDIT SHEET -->
+<div class="sheet-backdrop" id="edit-backdrop"></div>
+<div class="sheet" id="edit-sheet">
+  <div class="sheet-header">
+    <button id="edit-cancel">閉じる</button>
+    <h2 id="edit-title">支出を記録</h2>
+    <button id="edit-save">記録する</button>
+  </div>
+  <div class="sheet-body">
+    <div class="segmented" id="kind-toggle">
+      <button data-kind="expense" class="active">支出</button>
+      <button data-kind="income">収入</button>
+    </div>
+
+    <div class="field-group">
+      <div class="field">
+        <label>¥</label>
+        <input type="number" id="f-amount" placeholder="金額" inputmode="numeric">
+      </div>
+    </div>
+
+    <div class="field-group" id="method-group">
+      <div class="card-label" style="padding:12px 14px 0;">支払い方法</div>
+      <div class="segmented" id="method-toggle">
+        <button data-method="口座振替" class="active">口座振替</button>
+        <button data-method="現金">現金</button>
+        <button data-method="カード">カード</button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <div class="field">
+        <label>カテゴリ</label>
+        <select class="cat-select" id="f-category"></select>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <div class="field">
+        <label>日付</label>
+        <input type="date" id="f-date">
+      </div>
+      <div class="field">
+        <label>メモ</label>
+        <input type="text" id="f-memo" placeholder="メモ">
+      </div>
+    </div>
+
+    <button class="btn-danger" id="edit-delete" style="display:none;">この記録を削除</button>
+  </div>
+</div>
+
+<!-- SETTINGS SHEET -->
+<div class="sheet-backdrop" id="settings-backdrop"></div>
+<div class="sheet" id="settings-sheet">
+  <div class="sheet-header">
+    <span></span>
+    <h2>設定</h2>
+    <button id="settings-close">閉じる</button>
+  </div>
+  <div class="sheet-body">
+    <div class="settings-item" id="settings-export">
+      <span>データを書き出す（JSON）</span><span class="chev">›</span>
+    </div>
+    <div class="settings-item" id="settings-import">
+      <span>データを読み込む（JSON）</span><span class="chev">›</span>
+    </div>
+    <input type="file" accept="application/json" class="hidden-file" id="settings-import-file">
+    <div class="settings-item" style="cursor:default;">
+      <span>記録件数</span><span id="settings-count">0件</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const CATEGORIES = [{"name": "住居費", "grp": "固定費", "color": "#24425A", "sortOrder": 0}, {"name": "固定資産税", "grp": "固定費", "color": "#9B5D3A", "sortOrder": 1}, {"name": "生活費", "grp": "固定費", "color": "#3E7A5C", "sortOrder": 2}, {"name": "電気", "grp": "固定費", "color": "#4A6FA5", "sortOrder": 3}, {"name": "ガス", "grp": "固定費", "color": "#A9791F", "sortOrder": 4}, {"name": "水道", "grp": "固定費", "color": "#546E7A", "sortOrder": 5}, {"name": "食費", "grp": "変動費", "color": "#3E7A5C", "sortOrder": 8}, {"name": "日用品", "grp": "変動費", "color": "#8FA6A3", "sortOrder": 9}, {"name": "交通", "grp": "変動費", "color": "#5C7A99", "sortOrder": 10}, {"name": "医療", "grp": "変動費", "color": "#A23B3B", "sortOrder": 11}, {"name": "娯楽", "grp": "変動費", "color": "#C97B45", "sortOrder": 12}, {"name": "その他", "grp": "変動費", "color": "#8A948E", "sortOrder": 13}, {"name": "給与", "grp": "収入", "color": "#3E7A5C", "sortOrder": 14}, {"name": "その他収入", "grp": "収入", "color": "#6B8E7F", "sortOrder": 15}];
+const SEED_RECORDS = [];
+const STORAGE_KEY = 'kakeibo.records.v1';
+const METHODS = ['口座振替', '現金', 'カード'];
+
+let records = loadRecords();
+let currentTab = 'home';
+let editingId = null;
+
+function loadRecords() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return SEED_RECORDS.slice();
+}
+function saveRecords() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+}
+
+function yen(n) {
+  const sign = n < 0 ? '-' : '';
+  return sign + '¥' + Math.round(Math.abs(n)).toLocaleString('ja-JP');
+}
+function monthKey(d) { return d.slice(0, 7); }
+function monthLabel(key) {
+  const [y, m] = key.split('-');
+  return `${y}年${parseInt(m, 10)}月`;
+}
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+function categorySortOrder(name) {
+  const c = CATEGORIES.find(c => c.name === name);
+  return c ? c.sortOrder : 999;
+}
+function uid() { return 'r-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+/* ---------- TABS ---------- */
+function showTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + tab).classList.add('active');
+  document.querySelectorAll('.tab-item[data-tab]').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  render();
+}
+document.querySelectorAll('.tab-item[data-tab]').forEach(b => {
+  b.addEventListener('click', () => showTab(b.dataset.tab));
+});
+document.getElementById('btn-history').addEventListener('click', () => showTab('history'));
+
+/* ---------- RENDER ---------- */
+function render() {
+  if (currentTab === 'home') renderHome();
+  else if (currentTab === 'history') renderHistory();
+  else if (currentTab === 'analysis') renderAnalysis();
+}
+
+function renderHome() {
+  const key = todayKey();
+  document.getElementById('home-month-title').textContent = monthLabel(key);
+  const monthRecords = records.filter(r => monthKey(r.date) === key);
+  const income = monthRecords.filter(r => r.kind === 'income').reduce((s, r) => s + r.amount, 0);
+  const expense = monthRecords.filter(r => r.kind === 'expense').reduce((s, r) => s + r.amount, 0);
+  document.getElementById('home-income').textContent = yen(income);
+  document.getElementById('home-expense').textContent = yen(expense);
+  const cf = document.getElementById('home-cashflow');
+  const diff = income - expense;
+  cf.textContent = (diff >= 0 ? '+' : '') + yen(diff).replace('-', '-');
+  cf.className = 'cashflow ' + (diff >= 0 ? 'pos' : 'neg');
+
+  const incomeList = monthRecords.filter(r => r.kind === 'income')
+    .sort((a, b) => b.date.localeCompare(a.date));
+  fillHomeList('home-income-list', incomeList, '今月の収入はまだありません');
+
+  const list = monthRecords.filter(r => r.kind === 'expense')
+    .sort((a, b) => categorySortOrder(a.category) - categorySortOrder(b.category));
+  fillHomeList('home-list', list, '今月の記録はまだありません');
+}
+
+function fillHomeList(containerId, list, emptyText) {
+  const container = document.getElementById(containerId);
+  if (list.length === 0) {
+    container.innerHTML = `<div class="empty-hint">${emptyText}</div>`;
+    return;
+  }
+  const groups = [];
+  list.forEach(r => {
+    let g = groups.find(g => g.category === r.category);
+    if (!g) { g = { category: r.category, items: [] }; groups.push(g); }
+    g.items.push(r);
+  });
+  container.innerHTML = groups.map(g => {
+    if (g.items.length === 1) return rowHtml(g.items[0]);
+    const open = expandedGroups.has(containerId + '|' + g.category);
+    const total = g.items.reduce((s, r) => s + r.amount, 0);
+    const isIncome = g.items[0].kind === 'income';
+    return `<div class="group">
+      <div class="group-head" data-key="${escapeHtml(containerId + '|' + g.category)}">
+        <div><div class="list-name">${escapeHtml(g.category)}</div><div class="list-sub">${g.items.length}件</div></div>
+        <div class="group-right"><div class="list-amount ${isIncome ? 'income' : ''}">${isIncome ? '+' : ''}${yen(total)}</div><span class="chev ${open ? 'open' : ''}">›</span></div>
+      </div>
+      <div class="group-body" ${open ? '' : 'hidden'}>${g.items.map(r => rowHtml(r)).join('')}</div>
+    </div>`;
+  }).join('');
+  container.querySelectorAll('.group-head').forEach(el => {
+    el.addEventListener('click', () => {
+      const key = el.dataset.key;
+      if (expandedGroups.has(key)) expandedGroups.delete(key); else expandedGroups.add(key);
+      try { localStorage.setItem(GROUPS_KEY, JSON.stringify([...expandedGroups])); } catch (e) {}
+      const body = el.nextElementSibling;
+      body.hidden = !expandedGroups.has(key);
+      el.querySelector('.chev').classList.toggle('open', expandedGroups.has(key));
+    });
+  });
+  attachRowHandlers(container, list);
+}
+
+const GROUPS_KEY = 'kakeibo.expandedGroups.v1';
+const expandedGroups = new Set((() => {
+  try { return JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]'); } catch (e) { return []; }
+})());
+
+function rowHtml(r) {
+  const sub = (r.merchant && r.merchant !== r.category) ? r.merchant : (r.memo || '');
+  const day = r.date.slice(8, 10) + '日';
+  const m = r.date.slice(5, 7) + '/' + r.date.slice(8, 10);
+  return `<div class="list-row" data-id="${r.id}">
+    <div><div class="list-name">${escapeHtml(r.category)}</div>${sub ? `<div class="list-sub">${escapeHtml(sub)}</div>` : ''}</div>
+    <div><div class="list-amount ${r.kind === 'income' ? 'income' : ''}">${r.kind === 'income' ? '+' : ''}${yen(r.amount)}</div><div class="list-date">${m}</div></div>
+  </div>`;
+}
+function attachRowHandlers(container, list) {
+  container.querySelectorAll('.list-row').forEach(el => {
+    el.addEventListener('click', () => openEditor(list.find(r => r.id === el.dataset.id)));
+  });
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderHistory() {
+  const q = (document.getElementById('history-search').value || '').toLowerCase();
+  let filtered = records;
+  if (q) {
+    filtered = records.filter(r =>
+      r.category.toLowerCase().includes(q) ||
+      (r.merchant || '').toLowerCase().includes(q) ||
+      (r.memo || '').toLowerCase().includes(q)
+    );
+  }
+  const groups = {};
+  filtered.forEach(r => {
+    const k = monthKey(r.date);
+    (groups[k] = groups[k] || []).push(r);
+  });
+  const keys = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+  const container = document.getElementById('history-list');
+  if (keys.length === 0) {
+    container.innerHTML = '<div class="empty-hint">記録がありません</div>';
+    return;
+  }
+  container.innerHTML = keys.map(k => {
+    const list = groups[k].slice().sort((a, b) => b.date.localeCompare(a.date));
+    const net = list.reduce((s, r) => s + (r.kind === 'income' ? r.amount : -r.amount), 0);
+    return `<div class="month-group-header"><span>${monthLabel(k)}</span><span>${(net >= 0 ? '+' : '')}${yen(net)}</span></div>
+      <div class="card" style="padding:4px 14px;">${list.map(r => rowHtml(r)).join('')}</div>`;
+  }).join('');
+  keys.forEach(k => {
+    const list = groups[k].slice().sort((a, b) => b.date.localeCompare(a.date));
+    attachRowHandlers(container, list);
+  });
+}
+document.getElementById('history-search').addEventListener('input', renderHistory);
+
+function categoryColor(name) {
+  const c = CATEGORIES.find(c => c.name === name);
+  if (c && c.color) return c.color;
+  let hash = 2166136261;
+  for (let i = 0; i < name.length; i++) {
+    hash ^= name.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const hue = Math.abs(hash) % 360;
+  return `hsl(${hue}, 55%, 55%)`;
+}
+
+function donutSVG(slices, size) {
+  const total = slices.reduce((s, x) => s + x.amount, 0);
+  if (total <= 0) return '';
+  const r = size / 2 - 10;
+  const cx = size / 2, cy = size / 2;
+  const C = 2 * Math.PI * r;
+  let offset = 0;
+  const strokeWidth = size * 0.16;
+  const circles = slices.map(s => {
+    const frac = s.amount / total;
+    const dash = frac * C;
+    const circle = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.color}" stroke-width="${strokeWidth}" stroke-dasharray="${dash} ${C - dash}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})" />`;
+    offset += dash;
+    return circle;
+  }).join('');
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${circles}</svg>`;
+}
+
+function renderTrendChart() {
+  const now = new Date();
+  const months = [];
+  for (let offset = 11; offset >= 0; offset--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    const label = (d.getMonth() + 1) + '月';
+    const monthRecs = records.filter(r => monthKey(r.date) === key);
+    const income = monthRecs.filter(r => r.kind === 'income').reduce((s, r) => s + r.amount, 0);
+    const expense = monthRecs.filter(r => r.kind === 'expense').reduce((s, r) => s + r.amount, 0);
+    months.push({ label, income, expense });
+  }
+  const max = Math.max(1, ...months.map(m => Math.max(m.income, m.expense)));
+  const bars = months.map(m => `
+    <div class="trend-col">
+      <div class="trend-bar expense" style="height:${m.expense / max * 100}%"></div>
+      <div class="trend-bar income" style="height:${m.income / max * 100}%"></div>
+    </div>
+  `).join('');
+  const labels = months.map(m => `<span>${m.label}</span>`).join('');
+  document.getElementById('trend-chart').innerHTML = `
+    <div class="trend-bars">${bars}</div>
+    <div class="trend-labels">${labels}</div>
+    <div class="trend-legend">
+      <span><i style="background:rgba(211,51,51,0.75)"></i>支出</span>
+      <span><i style="background:rgba(46,125,79,0.75)"></i>収入</span>
+    </div>
+  `;
+}
+
+let analysisMonthOffset = 0;
+function renderCategoryCard() {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth() - analysisMonthOffset, 1);
+  const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  document.getElementById('analysis-month-label').textContent = 'カテゴリ別・' + monthLabel(key);
+  document.getElementById('month-next').disabled = analysisMonthOffset <= 0;
+
+  const monthRecs = records.filter(r => monthKey(r.date) === key && r.kind === 'expense');
+  const totals = {};
+  monthRecs.forEach(r => { totals[r.category] = (totals[r.category] || 0) + r.amount; });
+  const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]).map(([name, amount]) => ({ name, amount, color: categoryColor(name) }));
+  const total = entries.reduce((s, e) => s + e.amount, 0);
+
+  const chartEl = document.getElementById('category-chart');
+  const listEl = document.getElementById('category-list');
+  if (entries.length === 0) {
+    chartEl.innerHTML = '';
+    listEl.innerHTML = '<div class="empty-note">この月の支出データがありません</div>';
+    return;
+  }
+  chartEl.innerHTML = `<div style="display:flex; justify-content:center; margin-bottom:12px;">${donutSVG(entries, 180)}</div>`;
+  listEl.innerHTML = entries.map(e => `
+    <div class="legend-row">
+      <span class="legend-dot" style="background:${e.color}"></span>
+      <span class="legend-name">${escapeHtml(e.name)}</span>
+      <span class="legend-amount">${yen(e.amount)}</span>
+      <span class="legend-pct">${total > 0 ? Math.round(e.amount / total * 100) : 0}%</span>
+    </div>
+  `).join('');
+}
+document.getElementById('month-prev').addEventListener('click', () => { analysisMonthOffset++; renderCategoryCard(); });
+document.getElementById('month-next').addEventListener('click', () => { if (analysisMonthOffset > 0) { analysisMonthOffset--; renderCategoryCard(); } });
+
+let analysisYearOffset = 0;
+function renderYearCard() {
+  const now = new Date();
+  const year = now.getFullYear() - analysisYearOffset;
+  document.getElementById('year-label').textContent = year + '年';
+  document.getElementById('year-next').disabled = analysisYearOffset <= 0;
+
+  const yearRecs = records.filter(r => r.date.slice(0, 4) === String(year));
+  const incomeTotal = yearRecs.filter(r => r.kind === 'income').reduce((s, r) => s + r.amount, 0);
+  const expenseTotal = yearRecs.filter(r => r.kind === 'expense').reduce((s, r) => s + r.amount, 0);
+
+  const summaryEl = document.getElementById('year-summary');
+  const chartEl = document.getElementById('year-chart');
+  const listEl = document.getElementById('year-list');
+
+  if (yearRecs.length === 0) {
+    summaryEl.innerHTML = '';
+    chartEl.innerHTML = '';
+    listEl.innerHTML = '<div class="empty-note">この年のデータがありません</div>';
+    return;
+  }
+
+  summaryEl.innerHTML = `
+    <div class="year-summary-row income"><span>収入合計</span><strong>${yen(incomeTotal)}</strong></div>
+    <div class="year-summary-row expense"><span>支出合計</span><strong>${yen(expenseTotal)}</strong></div>
+  `;
+
+  const groups = {};
+  yearRecs.forEach(r => {
+    const k = r.kind + '_' + r.category;
+    if (!groups[k]) groups[k] = { name: r.category, kind: r.kind, amount: 0 };
+    groups[k].amount += r.amount;
+  });
+  const all = Object.values(groups).sort((a, b) => b.amount - a.amount);
+  const expenseSlices = all.filter(g => g.kind === 'expense').map(g => ({ name: g.name, amount: g.amount, color: categoryColor(g.name) }));
+
+  chartEl.innerHTML = expenseSlices.length ? `<div style="display:flex; justify-content:center; margin: 12px 0;">${donutSVG(expenseSlices, 180)}</div>` : '';
+
+  listEl.innerHTML = '<div style="height:1px; background:#EFEFF0; margin: 10px 0;"></div>' + all.map(g => `
+    <div class="legend-row">
+      <span class="legend-dot" style="background:${g.kind === 'income' ? '#2E7D4F' : categoryColor(g.name)}"></span>
+      <span class="legend-name">${escapeHtml(g.name)}</span>
+      <span class="legend-amount ${g.kind === 'income' ? 'income' : ''}">${g.kind === 'income' ? '+' : ''}${yen(g.amount)}</span>
+    </div>
+  `).join('');
+}
+document.getElementById('year-prev').addEventListener('click', () => { analysisYearOffset++; renderYearCard(); });
+document.getElementById('year-next').addEventListener('click', () => { if (analysisYearOffset > 0) { analysisYearOffset--; renderYearCard(); } });
+
+function renderAnalysis() {
+  renderTrendChart();
+  renderCategoryCard();
+  renderYearCard();
+}
+
+/* ---------- EDITOR ---------- */
+const editBackdrop = document.getElementById('edit-backdrop');
+const editSheet = document.getElementById('edit-sheet');
+let editKind = 'expense';
+let editMethod = '口座振替';
+
+function populateCategorySelect() {
+  const sel = document.getElementById('f-category');
+  const wantGroup = editKind === 'income' ? '収入' : null;
+  const opts = CATEGORIES.filter(c => wantGroup ? c.grp === wantGroup : c.grp !== '収入')
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  // Personal categories are not shipped with the page; pick them up from this device's records.
+  const known = new Set(CATEGORIES.map(c => c.name));
+  records.forEach(r => {
+    if (r.kind === editKind && r.category && !known.has(r.category)) {
+      known.add(r.category);
+      opts.push({ name: r.category });
+    }
+  });
+  const prev = sel.value;
+  sel.innerHTML = opts.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+  if (opts.some(o => o.name === prev)) sel.value = prev;
+}
+
+function setEditKind(kind) {
+  editKind = kind;
+  document.querySelectorAll('#kind-toggle button').forEach(b => b.classList.toggle('active', b.dataset.kind === kind));
+  document.getElementById('method-group').style.display = kind === 'expense' ? '' : 'none';
+  populateCategorySelect();
+}
+document.querySelectorAll('#kind-toggle button').forEach(b => {
+  b.addEventListener('click', () => setEditKind(b.dataset.kind));
+});
+document.querySelectorAll('#method-toggle button').forEach(b => {
+  b.addEventListener('click', () => {
+    editMethod = b.dataset.method;
+    document.querySelectorAll('#method-toggle button').forEach(x => x.classList.toggle('active', x === b));
+  });
+});
+
+function openEditor(record) {
+  editingId = record ? record.id : null;
+  editKind = record ? record.kind : 'expense';
+  editMethod = record ? record.method : '口座振替';
+  setEditKind(editKind);
+  document.querySelectorAll('#method-toggle button').forEach(b => b.classList.toggle('active', b.dataset.method === editMethod));
+  document.getElementById('f-amount').value = record ? record.amount : '';
+  const catSel = document.getElementById('f-category');
+  catSel.value = record ? record.category : (catSel.options[0] ? catSel.options[0].value : '');
+  document.getElementById('f-date').value = record ? record.date : new Date().toISOString().slice(0, 10);
+  document.getElementById('f-memo').value = record ? (record.memo || '') : '';
+  document.getElementById('edit-title').textContent = record ? (record.kind === 'income' ? '収入を編集' : '支出を編集') : '支出を記録';
+  document.getElementById('edit-save').textContent = record ? '更新する' : '記録する';
+  document.getElementById('edit-delete').style.display = record ? '' : 'none';
+  editBackdrop.classList.add('active');
+  editSheet.classList.add('active');
+}
+function closeEditor() {
+  editBackdrop.classList.remove('active');
+  editSheet.classList.remove('active');
+}
+document.getElementById('btn-add').addEventListener('click', () => openEditor(null));
+document.getElementById('edit-cancel').addEventListener('click', closeEditor);
+editBackdrop.addEventListener('click', closeEditor);
+
+document.getElementById('edit-save').addEventListener('click', () => {
+  const amount = parseFloat(document.getElementById('f-amount').value);
+  const category = document.getElementById('f-category').value;
+  if (!amount || amount <= 0 || !category) return;
+  const date = document.getElementById('f-date').value;
+  const memo = document.getElementById('f-memo').value;
+  if (editingId) {
+    const r = records.find(r => r.id === editingId);
+    Object.assign(r, { kind: editKind, amount, category, method: editMethod, date, memo });
+  } else {
+    records.push({ id: uid(), kind: editKind, amount, category, method: editMethod, merchant: '', date, memo });
+  }
+  saveRecords();
+  closeEditor();
+  render();
+});
+document.getElementById('edit-delete').addEventListener('click', () => {
+  if (!confirm('この記録を削除しますか？')) return;
+  const before = records.length;
+  records = records.filter(r => String(r.id) !== String(editingId));
+  saveRecords();
+  closeEditor();
+  render();
+  if (records.length === before) alert('削除できませんでした。ページを再読み込みしてもう一度お試しください。');
+});
+
+/* ---------- SETTINGS ---------- */
+const settingsBackdrop = document.getElementById('settings-backdrop');
+const settingsSheet = document.getElementById('settings-sheet');
+document.getElementById('btn-settings').addEventListener('click', () => {
+  document.getElementById('settings-count').textContent = records.length + '件';
+  settingsBackdrop.classList.add('active');
+  settingsSheet.classList.add('active');
+});
+function closeSettings() {
+  settingsBackdrop.classList.remove('active');
+  settingsSheet.classList.remove('active');
+}
+document.getElementById('settings-close').addEventListener('click', closeSettings);
+settingsBackdrop.addEventListener('click', closeSettings);
+
+document.getElementById('settings-export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `kakeibo_${todayKey()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+document.getElementById('settings-import').addEventListener('click', () => {
+  document.getElementById('settings-import-file').click();
+});
+document.getElementById('settings-import-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const imported = JSON.parse(reader.result);
+      if (Array.isArray(imported)) {
+        records = imported;
+        saveRecords();
+        document.getElementById('settings-count').textContent = records.length + '件';
+        render();
+        alert('読み込みました（' + records.length + '件）');
+      }
+    } catch (err) {
+      alert('読み込みに失敗しました');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+/* ---------- AUTO UPDATE ---------- */
+const BUILD_ID = '1798365311';
+async function checkForUpdate() {
+  try {
+    const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const latest = (await res.json()).id;
+    if (latest && latest !== BUILD_ID && sessionStorage.getItem('kakeibo.reloaded') !== latest) {
+      sessionStorage.setItem('kakeibo.reloaded', latest);
+      location.replace(location.pathname + '?v=' + latest);
+    }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkForUpdate();
+});
+checkForUpdate();
+
+/* ---------- INIT ---------- */
+if (!localStorage.getItem(STORAGE_KEY)) saveRecords();
+showTab('home');
+</script>
+</body>
+</html>

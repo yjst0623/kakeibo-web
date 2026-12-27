@@ -1,7 +1,8 @@
 import json
 
-with open("records.json", encoding="utf-8") as f:
-    records = json.load(f)
+# This site is public: never embed real records here.
+# Data lives only in each device's localStorage (settings -> import/export).
+records = []
 with open("categories.json", encoding="utf-8") as f:
     categories = json.load(f)
 

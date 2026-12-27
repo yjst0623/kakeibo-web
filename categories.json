@@ -1,0 +1,86 @@
+[
+ {
+  "name": "住居費",
+  "grp": "固定費",
+  "color": "#24425A",
+  "sortOrder": 0
+ },
+ {
+  "name": "固定資産税",
+  "grp": "固定費",
+  "color": "#9B5D3A",
+  "sortOrder": 1
+ },
+ {
+  "name": "生活費",
+  "grp": "固定費",
+  "color": "#3E7A5C",
+  "sortOrder": 2
+ },
+ {
+  "name": "電気",
+  "grp": "固定費",
+  "color": "#4A6FA5",
+  "sortOrder": 3
+ },
+ {
+  "name": "ガス",
+  "grp": "固定費",
+  "color": "#A9791F",
+  "sortOrder": 4
+ },
+ {
+  "name": "水道",
+  "grp": "固定費",
+  "color": "#546E7A",
+  "sortOrder": 5
+ },
+ {
+  "name": "食費",
+  "grp": "変動費",
+  "color": "#3E7A5C",
+  "sortOrder": 8
+ },
+ {
+  "name": "日用品",
+  "grp": "変動費",
+  "color": "#8FA6A3",
+  "sortOrder": 9
+ },
+ {
+  "name": "交通",
+  "grp": "変動費",
+  "color": "#5C7A99",
+  "sortOrder": 10
+ },
+ {
+  "name": "医療",
+  "grp": "変動費",
+  "color": "#A23B3B",
+  "sortOrder": 11
+ },
+ {
+  "name": "娯楽",
+  "grp": "変動費",
+  "color": "#C97B45",
+  "sortOrder": 12
+ },
+ {
+  "name": "その他",
+  "grp": "変動費",
+  "color": "#8A948E",
+  "sortOrder": 13
+ },
+ {
+  "name": "給与",
+  "grp": "収入",
+  "color": "#3E7A5C",
+  "sortOrder": 14
+ },
+ {
+  "name": "その他収入",
+  "grp": "収入",
+  "color": "#6B8E7F",
+  "sortOrder": 15
+ }
+]

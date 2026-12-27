@@ -743,6 +743,14 @@ function populateCategorySelect() {
   const wantGroup = editKind === 'income' ? '収入' : null;
   const opts = CATEGORIES.filter(c => wantGroup ? c.grp === wantGroup : c.grp !== '収入')
     .sort((a, b) => a.sortOrder - b.sortOrder);
+  // Personal categories are not shipped with the page; pick them up from this device's records.
+  const known = new Set(CATEGORIES.map(c => c.name));
+  records.forEach(r => {
+    if (r.kind === editKind && r.category && !known.has(r.category)) {
+      known.add(r.category);
+      opts.push({ name: r.category });
+    }
+  });
   const prev = sel.value;
   sel.innerHTML = opts.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
   if (opts.some(o => o.name === prev)) sel.value = prev;
