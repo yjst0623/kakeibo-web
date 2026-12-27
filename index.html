@@ -777,7 +777,24 @@ function rememberFixedAmount(kind, category, amount) {
   saved[kind + ':' + category] = checked ? amount : null;
   localStorage.setItem(FIXED_KEY, JSON.stringify(saved));
 }
-document.getElementById('f-category').addEventListener('change', applyFixedAmount);
+/* ---------- USUAL PAYMENT METHOD ---------- */
+let methodTouched = false;
+function setEditMethod(method) {
+  editMethod = method;
+  document.querySelectorAll('#method-toggle button').forEach(b => b.classList.toggle('active', b.dataset.method === method));
+}
+// Most common method in the category's last 3 expenses; the latest one wins a tie.
+function usualMethodFor(category) {
+  const last = records.filter(r => r.kind === 'expense' && r.category === category && METHODS.includes(r.method))
+    .sort((a, b) => a.date.localeCompare(b.date)).slice(-3).map(r => r.method).reverse();
+  const count = m => last.filter(x => x === m).length;
+  return last.reduce((best, m) => count(m) > count(best) ? m : best, last[0]) || '口座振替';
+}
+function applyUsualMethod() {
+  if (editingId || methodTouched || editKind !== 'expense') return; // never override a manual choice
+  setEditMethod(usualMethodFor(document.getElementById('f-category').value));
+}
+document.getElementById('f-category').addEventListener('change', () => { applyFixedAmount(); applyUsualMethod(); });
 document.getElementById('f-amount').addEventListener('input', () => { amountAutoFilled = false; });
 document.getElementById('f-fixed').addEventListener('change', () => { fixedTouched = true; });
 
@@ -816,12 +833,12 @@ function setEditKind(kind) {
   populateCategorySelect();
 }
 document.querySelectorAll('#kind-toggle button').forEach(b => {
-  b.addEventListener('click', () => { setEditKind(b.dataset.kind); applyFixedAmount(); });
+  b.addEventListener('click', () => { setEditKind(b.dataset.kind); applyFixedAmount(); applyUsualMethod(); });
 });
 document.querySelectorAll('#method-toggle button').forEach(b => {
   b.addEventListener('click', () => {
-    editMethod = b.dataset.method;
-    document.querySelectorAll('#method-toggle button').forEach(x => x.classList.toggle('active', x === b));
+    methodTouched = true;
+    setEditMethod(b.dataset.method);
   });
 });
 
@@ -835,6 +852,7 @@ function openEditor(record) {
   const catSel = document.getElementById('f-category');
   catSel.value = record ? record.category : '';
   amountAutoFilled = false;
+  methodTouched = false;
   document.getElementById('fixed-row').style.display = record ? 'none' : 'flex';
   applyFixedAmount();
   document.getElementById('f-date').value = record ? record.date : new Date().toISOString().slice(0, 10);
@@ -931,7 +949,7 @@ document.getElementById('settings-import-file').addEventListener('change', (e) =
 });
 
 /* ---------- AUTO UPDATE ---------- */
-const BUILD_ID = '1798366723';
+const BUILD_ID = '1798366994';
 async function checkForUpdate() {
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
