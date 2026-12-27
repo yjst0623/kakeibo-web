@@ -794,6 +794,15 @@ function populateCategorySelect() {
       opts.push({ name: r.category });
     }
   });
+  // Most used first: entries in the last 180 days, then all-time count, then the default order.
+  const since = new Date(Date.now() - 180 * 86400000).toISOString().slice(0, 10);
+  const recent = {}, total = {};
+  records.forEach(r => {
+    if (r.kind !== editKind) return;
+    total[r.category] = (total[r.category] || 0) + 1;
+    if (r.date >= since) recent[r.category] = (recent[r.category] || 0) + 1;
+  });
+  opts.sort((x, y) => (recent[y.name] || 0) - (recent[x.name] || 0) || (total[y.name] || 0) - (total[x.name] || 0));
   const prev = sel.value;
   const placeholder = editingId ? '' : '<option value="">選んでください</option>';
   sel.innerHTML = placeholder + opts.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
@@ -922,7 +931,7 @@ document.getElementById('settings-import-file').addEventListener('change', (e) =
 });
 
 /* ---------- AUTO UPDATE ---------- */
-const BUILD_ID = '1798366470';
+const BUILD_ID = '1798366723';
 async function checkForUpdate() {
   try {
     const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
